@@ -110,7 +110,7 @@ def main() -> int:
     wav = film / "final" / "_gates_audio.wav"
     run(["ffmpeg", "-v", "error", "-y", "-i", mp4, "-vn", "-ac", "1", "-ar", "16000", wav])
     text, hw = heard_words(wav)
-    got, tot, notes = compare_words(expected, text)
+    got, tot, notes = compare_words(expected, text, (cfg.get("voice") or {}).get("heard_as"))
     if got == tot and not notes:
         add("words (final mix vs script)", "PASS", f"{got}/{tot} words matched in one pass over the whole film")
     else:
@@ -120,22 +120,31 @@ def main() -> int:
         # neither pass is a FAIL; heard only in its line window is a WARN for the human watch.
         import soundfile as sf
         x, sr = sf.read(str(wav))
-        line_bad = []
+        line_bad, line_warn = [], []
         for ln in words_plan["lines"]:
             a0, a1 = max(0.0, float(ln["start"]) - 0.3), float(ln["end"]) + 0.3
             seg = film / "final" / "_gates_line.wav"
             sf.write(str(seg), x[int(a0 * sr):int(a1 * sr)], sr)
             ltxt, _ = heard_words(seg)
             seg.unlink()
-            g2, t2, n2 = compare_words(spoken[ln["line"]], ltxt)
+            g2, t2, n2 = compare_words(spoken[ln["line"]], ltxt, (cfg.get("voice") or {}).get("heard_as"))
             if g2 != t2 or n2:
+                # 12/09: the documented rule is "a word heard in NEITHER pass is a FAIL". A line its own window
+                # misheard is still fine when the whole-film pass heard that same line word for word.
+                wtxt = " ".join(h["w"] for h in hw if a0 <= h["s"] <= a1)
+                g3, t3, n3 = compare_words(spoken[ln["line"]], wtxt, (cfg.get("voice") or {}).get("heard_as"))
+                if g3 == t3 and not n3:
+                    line_warn.append(f"line {ln['line']}: {'; '.join(n2)} (whole-film pass heard it)")
+                    continue
                 line_bad.append(f"line {ln['line']}: {'; '.join(n2)}")
         if line_bad:
             add("words (final mix vs script)", "FAIL", f"whole-film pass {got}/{tot} ({'; '.join(notes[:4])}); "
                 f"line-by-line pass also missed: {' | '.join(line_bad)}")
         else:
             add("words (final mix vs script)", "WARN", f"whole-film pass {got}/{tot} ({'; '.join(notes[:4])}); every "
-                "line heard word for word in its own window of the final mix. Listen for it in the full watch.")
+                "line heard word for word in its own window of the final mix" +
+                (f" or in the whole-film pass ({' | '.join(line_warn)})" if line_warn else "") +
+                ". Listen for it in the full watch.")
     # timing vs plan: align normalized heard words to planned words in order
     import difflib
     plan = [(w2, float(w["start"])) for w in words_plan["words"] for w2 in norm_words(w["word"])]

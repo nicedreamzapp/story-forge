@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """film_qc.py — automated QC agent for story-forge / LTX films.
 
@@ -14,6 +15,7 @@ Checks performed:
                   each character looks like the SAME character in every tile.
   4. ARTIFACTS  — frames sampled every ARTIFACT_STEP seconds; VL model asked
                   about deformities (extra limbs, merged bodies, warped faces).
+                  ADVISORY since 11/20: suspects are listed, never counted as FAIL.
   5. TRANSCRIPT — Whisper transcribes the film audio; every manifest line's
                   words must appear near its expected timestamp (±TOL s).
 
@@ -64,13 +66,17 @@ Written 2026-07-22 after the "Every Day" incident: a film was shipped as
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 PE_URL = "http://127.0.0.1:8181"
-MODEL_ID = "divinetribe/Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx"
+# 12/09: Qwen4-35B-A3B (Matt's everyday model, MLX mxfp8; DaisyRose deleted). It runs in its own venv
+# (~/.local/qwen4-mlx) through the ONE shared engine ~/.local/localone/qwen4_engine.py, so the in-process path
+# below talks to an engine worker subprocess. Qwen4 thinks first; only its final answer comes back here.
+MODEL_ID = os.path.expanduser("~/.cache/huggingface/hub/Qwen4-35B-A3B-FP8-MLX-mxfp8")
 WHISPER_ID = "mlx-community/whisper-large-v3-turbo"
 ARTIFACT_STEP = 1.0   # seconds between artifact-sweep samples
 TOL = 1.2             # transcript timing tolerance, seconds
@@ -119,19 +125,14 @@ def vl_ask(image_path, prompt, max_tokens=None):
                               data={"prompt": prompt, "max_tokens": max_tokens})
         r.raise_for_status()
         return r.text.strip()
-    # in-process fallback
+    # in-process fallback: the shared Qwen4 engine in a worker subprocess (its own venv), loaded once
     if _state["model"] is None:
-        from mlx_vlm import load
-        _state["model"], _state["processor"] = load(MODEL_ID)
-    from mlx_vlm import generate
-    from mlx_vlm.prompt_utils import apply_chat_template
-    prompt_fmt = apply_chat_template(_state["processor"],
-                                     _state["model"].config, prompt,
-                                     num_images=1)
-    out = generate(_state["model"], _state["processor"], prompt_fmt,
-                   image=[str(image_path)], max_tokens=max_tokens,
-                   verbose=False)
-    return (out.text if hasattr(out, "text") else str(out)).strip()
+        sys.path.insert(0, os.path.expanduser("~/.local/localone"))
+        import qwen4_engine
+        _state["model"] = qwen4_engine.Worker()
+        import atexit
+        atexit.register(unload_vl)   # runs before m5-bigjob end (atexit is last-in, first-out): free the 54 GB first
+    return _state["model"].ask(prompt, image=str(image_path), max_tokens=max_tokens).strip()
 
 
 def unload_vl() -> float:
@@ -144,6 +145,10 @@ def unload_vl() -> float:
     handing the GPU to a heavy render; the next vl_ask reloads it."""
     if _state["model"] is None:
         return 0.0
+    try:
+        _state["model"].close()   # 12/09: the Qwen4 worker subprocess exits and frees its memory
+    except Exception:
+        pass
     _state["model"] = None
     _state["processor"] = None
     import gc
@@ -877,13 +882,21 @@ def main():
     # it is unhappy, so running "anyway" is precisely what got film_qc killed three
     # times. If the guard won't seat you, fix why it is unhappy; don't sneak past it.
     _timeout = 5 if override else 1800
-    with _mem_reserve("film-qc-vl", 26, timeout=_timeout, ttl=3600) as lease:
+    # 11/20: the DaisyRose bf16 judge needs 64 GB, more than the 50 GB the guard allows while the M5's
+    # Song Forge is warm. m5-bigjob moves the M5's Song Forge aside only while the mini's copy is warm,
+    # and brings it back at exit (same path the model-challenge agent uses).
+    import atexit, subprocess
+    _bigjob = str(Path.home() / ".local/bin/m5-bigjob")
+    print("[film_qc] " + subprocess.run(["bash", "-lc", _bigjob + " start"], capture_output=True,
+                                        text=True).stdout.strip().replace("\n", " | ")[:200], flush=True)
+    atexit.register(lambda: subprocess.run(["bash", "-lc", _bigjob + " end"], capture_output=True))
+    with _mem_reserve("film-qc-vl", 64, timeout=_timeout, ttl=3600) as lease:
         if override and lease is None:
             print("[film_qc] --allow-critical-memory: guard denied the lease, running "
                   "anyway by explicit operator decision. If this is killed the film is "
                   "UNCHECKED, not passed.", file=sys.stderr)
         elif lease is None and _guard_says_critical():
-            print("[film_qc] REFUSING TO START: the memory guard would not grant 26GB "
+            print("[film_qc] REFUSING TO START: the memory guard would not grant 64GB "
                   "for the vision judge and still reports the machine critical. Free "
                   "memory (bounce ComfyUI, let Song Forge settle) and re-run. The film "
                   "is UNCHECKED — never treat this as a pass.", file=sys.stderr)
@@ -977,7 +990,7 @@ def _main():
 
     dur = ffprobe_duration(film)
     tmp = Path(tempfile.mkdtemp(prefix="film_qc_"))
-    defects, passed, qc_log = [], [], []
+    defects, passed, qc_log, advisory = [], [], [], []
 
     def check(name, ok, detail):
         (passed if ok else defects).append(f"{name}: {detail}")
@@ -1106,11 +1119,22 @@ def _main():
     while t < dur:
         f = tmp / f"art_{k}.png"
         if extract_frame(film, t, f):
+            # 11/20: DaisyRose opens with prose ("I need to look closely...")
+            # unless told to lead with the verdict; the first CLEAN/DEFECT word wins.
             ans = vl_ask(f, "Look closely at any animated characters. Any "
                             "deformities: extra or missing limbs, two bodies "
                             "merged together, warped or smeared face, wrong "
-                            "proportions? Answer 'clean' or describe the defect.")
-            check(f"artifact@{t:.1f}s", "clean" in ans.lower()[:40], ans[:120])
+                            "proportions? "
+                            "Your reply MUST start with the single "
+                            "word CLEAN or DEFECT, then at most one short sentence.")
+            m = re.search(r"\b(clean|defect)", ans.lower())
+            # 11/20 (Matt): ADVISORY only. Neither DaisyRose nor Huihui judged
+            # single-frame deformities reliably (DaisyRose invented extra legs on
+            # clean frames), so suspects are listed for Matt's eyes, never a FAIL.
+            if not (m and m.group(1) == "clean"):
+                advisory.append(f"artifact@{t:.1f}s: {ans[:120]}")
+                qc_log.append(f"[ADVISORY] artifact@{t:.1f}s: {ans[:120]}")
+                print(qc_log[-1], flush=True)
         t += ARTIFACT_STEP
         k += 1
 
@@ -1139,9 +1163,17 @@ def _main():
         # A dialogue line is a CLAIM ABOUT A MOMENT; it has to be judged at that
         # moment, not wherever similar words first appear in the film.
         import re as _re
+        # 12/09 (model_race_qwen4): whisper writes spoken numbers as digits ("On 128 gigs"), so a line
+        # "On a hundred and twenty eight gigs" matched 1 of 4 words and FAILED while heard correctly. Both
+        # sides now go through promo_common.norm_words (numbers spelled out, punctuation dropped).
+        try:
+            from promo_common import norm_words as _nw
+        except Exception:                                   # noqa: BLE001
+            _nw = lambda t: _re.sub(r"[^\w\s]", " ", t.lower()).split()
+        for s in segs:
+            s["_norm"] = " " + " ".join(_nw(s["text"])) + " "
         for ln in lines:
-            words = [w for w in _re.sub(r"[^\w\s]", " ", ln["text"].lower()).split()
-                     if len(w) > 3][:4]
+            words = [w for w in _nw(ln["text"]) if len(w) > 3][:4]
             need = max(1, (len(words) + 1) // 2)      # majority of the sampled words
             best, best_score = None, 0
             for s in segs:
@@ -1151,7 +1183,7 @@ def _main():
                 # whisper's coarse (~1s) segment boundaries
                 if en < ln["t"] - TOL or st > ln["t"] + TOL + 3.0:
                     continue
-                score = sum(1 for w in words if w in s["text"].lower())
+                score = sum(1 for w in words if w in s.get("_norm", s["text"].lower()))
                 if score > best_score:
                     best, best_score = s, score
             ok = best is not None and best_score >= need
@@ -1160,7 +1192,7 @@ def _main():
                 # skip a whole block (see whisper_relisten docstring). A miss in
                 # the global transcript is a lead, not a verdict.
                 try:
-                    heard = whisper_relisten(film, ln["t"]).lower()
+                    heard = " " + " ".join(_nw(whisper_relisten(film, ln["t"]))) + " "
                     rescore = sum(1 for w in words if w in heard)
                     if rescore >= need:
                         ok = True
@@ -1199,6 +1231,8 @@ def _main():
     report = [f"# film_qc report — {film.name}", f"**Verdict: {verdict}**",
               f"Checks run: {len(passed) + len(defects)} | passed: {len(passed)} | failed: {len(defects)}",
               "", "## Defects"] + [f"- {d}" for d in defects or ["(none)"]] + \
+             ["", "## Artifact suspects (advisory, not counted: check by eye)"] + \
+             [f"- {a}" for a in advisory or ["(none)"]] + \
              ["", "## Full log"] + [f"- {l}" for l in qc_log] + extra
     out = args.report or str(film.with_suffix("")) + "_qc.md"
     Path(out).write_text("\n".join(report))

@@ -2,7 +2,11 @@
 """make-sfx "prompt" --seconds N --out file.wav [--seed S] [--steps 25] [--negative TXT] [--cfg 4.5] [--video clip.mp4]
 MMAudio large 44k v2 (fp32, MPS) using the code from ComfyUI-MMAudio. Text-to-audio by default;
 --video switches to picture-synced video-to-audio. Output: 44.1kHz stereo wav. Exits after one
-generation so memory is freed. Waits while Song Forge has customer jobs running."""
+generation so memory is freed. Waits while Song Forge has customer jobs running.
+HISS GATE (2026-11-21): every take is measured (pipeline-tools/sfx_hiss_scan.py); a hissy take is
+regenerated with seed+1..+3 on the same loaded model. Still hiss after 4 tries -> output deleted,
+"make-sfx: HISS — rejected after 4 tries" on stderr, exit 3 (callers leave the bed out of the mix).
+Accepted beds get a gentle 10 kHz low-pass."""
 import argparse, json, subprocess, sys, time, urllib.request
 from contextlib import nullcontext
 from pathlib import Path
@@ -17,6 +21,7 @@ ap.add_argument("--cfg", type=float, default=4.5)
 ap.add_argument("--negative", default="")
 ap.add_argument("--video", default=None, help="optional clip.mp4 for picture-synced mode")
 a = ap.parse_args()
+TRIES = 4
 
 def jobs_running():
     try:
@@ -115,20 +120,40 @@ with reserve("make-sfx", 14):
 
     net.seq_cfg.duration = dur
     net.update_seq_lengths(net.seq_cfg.latent_seq_len, net.seq_cfg.clip_seq_len, net.seq_cfg.sync_seq_len)
-    rng = torch.Generator(device=dev)
-    rng.manual_seed(a.seed if a.seed is not None else int(time.time()) % 2**31)
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline-tools"))
+    from sfx_hiss_scan import measure, is_hiss, FLAT_MAX, HF_MAX
+    from scipy.signal import butter, sosfiltfilt
+    base = a.seed if a.seed is not None else int(time.time()) % 2**31
     fm = FlowMatching(min_sigma=0, inference_mode="euler", num_steps=a.steps)
-    t1 = time.time()
-    with torch.no_grad():
-        audio = generate(clip_f, sync_f, [a.prompt], negative_text=[a.negative],
-                         feature_utils=fu, net=net, fm=fm, rng=rng, cfg_strength=a.cfg)
-    wav = audio.float().cpu()[0]            # (channels, samples)
-    if wav.shape[0] == 1: wav = wav.repeat(2, 1)
-    out = wav.T.numpy()[: int(dur * 44100)]
+    out = None
+    for k in range(TRIES):
+        seed = base + k
+        rng = torch.Generator(device=dev)
+        rng.manual_seed(seed)
+        t1 = time.time()
+        with torch.no_grad():
+            audio = generate(clip_f, sync_f, [a.prompt], negative_text=[a.negative],
+                             feature_utils=fu, net=net, fm=fm, rng=rng, cfg_strength=a.cfg)
+        wav = audio.float().cpu()[0]            # (channels, samples)
+        if wav.shape[0] == 1: wav = wav.repeat(2, 1)
+        cand = wav.T.numpy()[: int(dur * 44100)]
+        flat, hf = measure(cand, 44100)
+        hiss = is_hiss(flat, hf)
+        print(f"make-sfx: try {k+1}/{TRIES} seed {seed}: flatness {flat:.3f} (max {FLAT_MAX}), "
+              f"hf>6k {hf:.3f} (max {HF_MAX}) -> {'HISS' if hiss else 'ok'} ({time.time()-t1:.1f}s)",
+              file=sys.stderr, flush=True)
+        if not hiss:
+            out = cand; break
+    if out is None:
+        Path(a.out).unlink(missing_ok=True)
+        print(f"make-sfx: HISS — rejected after {TRIES} tries", file=sys.stderr)
+        sys.exit(3)
+    # gentle 10 kHz low-pass on the accepted bed (hiss lives up there; nothing we need does)
+    out = sosfiltfilt(butter(4, 10000, btype="low", fs=44100, output="sos"), out, axis=0).astype(np.float32)
     peak = float(np.abs(out).max())
     if peak > 0.98: out = out * (0.98 / peak)   # avoid clipping
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     sf.write(a.out, out, 44100, subtype="PCM_16")
     try: mem = f", peak MPS mem {torch.mps.driver_allocated_memory()/1e9:.1f} GB"
     except Exception: mem = ""
-    print(f"done: generate {time.time()-t1:.1f}s, total {time.time()-t0:.1f}s{mem} -> {a.out}")
+    print(f"done: seed {seed}, total {time.time()-t0:.1f}s{mem} -> {a.out}")

@@ -58,6 +58,8 @@ def main() -> int:
     words = json.loads((film / "vo" / "words.json").read_text())
     t = (edl["titles"][0]["rec_in"] + 0.8) if edl.get("titles") else \
         (words["lines"][0]["start"] + words["lines"][0]["end"]) / 2
+    if cfg["youtube"].get("thumb_t") is not None:   # 12/09: pick the source frame (final-timeline seconds)
+        t = float(cfg["youtube"]["thumb_t"])
     raw = film / "final" / "_thumb_src.png"
     # the CLEAN source frame of the shot under t (the cut itself has the title, bug and callouts burned in,
     # and the first thumbnail stacked a second SITKA over the slam's own)

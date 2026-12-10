@@ -170,7 +170,7 @@ def main() -> int:
             finish(w, fin, v)
             heard = hear(fin)
             expected = text if text != ln.get("say") else ln["text"]
-            got, tot, notes = compare_words(expected, heard)
+            got, tot, notes = compare_words(expected, heard, v.get("heard_as"))
             ok = got == tot and not notes
             prev = results.get(ln["line"])
             if ok or prev is None or got > prev["got"]:

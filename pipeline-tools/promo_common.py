@@ -117,23 +117,40 @@ def norm_words(text: str) -> list[str]:
     t = re.sub(r"\$\s?([\d,]+)", lambda m: m.group(1) + " dollars", t)
     t = re.sub(r"(\d)%", r"\1 percent", t)
     t = re.sub(r"(\d),(\d{3})", r"\1\2", t)
+    # 12/09 (model_race_qwen4): whisper writes "ninety seven point three" as "97.3", "Qwen four" as "Quen4",
+    # "F P eight" as "4FP8": decimals are read digit by digit after "point", and a digit glued to a letter is
+    # two spoken words
+    t = re.sub(r"(\d+)\s*[-\u2013]\s*(\d+)", r"\1 to \2", t)         # "44-50" is "forty four to fifty"
+    t = re.sub(r"(\d+)\.(\d+)", lambda m: m.group(1) + " point " + " ".join(m.group(2)), t)
+    t = re.sub(r"(?<=\d)(?=[a-z])|(?<=[a-z])(?=\d)", " ", t)
     t = re.sub(r"\d+", lambda m: " " + _say_int(int(m.group(0))) + " ", t)
+    # "a hundred and twenty eight" and "128" are the same spoken number
+    t = re.sub(r"\s+and\s+a\s+half\b", " point five", t)   # "eight and a half" == "8.5" == "eight point five"
+    for _ in range(2):   # "A, 128" -> "a, one hundred ..." needs two passes
+        t = re.sub(r"\b(?:a|one)[\s,]+(hundred|thousand)\b", r"\1", t)
     t = re.sub(r"[-\u2010-\u2015]", " ", t)  # hyphens AND en/em dashes: "hardware—zero" is two words (10/26)
     t = re.sub(r"\band\b", " and ", t)
     return [w for w in (re.sub(r"[^a-z0-9']", "", w).strip("'") for w in t.split()) if w and w != "and"]
 
 
-def compare_words(expected: str, heard: str) -> tuple[int, int, list[str]]:
+def compare_words(expected: str, heard: str, aliases: dict | None = None) -> tuple[int, int, list[str]]:
     """(matched, total expected, mismatch notes). 'and' is ignored on both sides (whisper drops
-    and adds it freely around numbers); everything else must match in order."""
+    and adds it freely around numbers); everything else must match in order.
+    `aliases` (promo.json voice.heard_as, {"qwen": ["quen", "quinn"]}, 12/09): how whisper SPELLS a proper noun
+    it does not know; a heard token in the list counts as the name. Spellings only, never a different word."""
     import difflib
     e, h = norm_words(expected), norm_words(heard)
+    if aliases:
+        amap = {a.lower(): k.lower() for k, vs in aliases.items() for a in vs}
+        h = [amap.get(w, w) for w in h]
     # 11/03: whisper writes names joined or split at will ("Hugging Face"/"huggingface", "Comfy UI"/"comfyui");
     # an adjacent pair whose join is a single token on the other side is the same spoken word, not a miss
     def _join(toks, other):
         out, k = [], 0
         while k < len(toks):
-            if k + 1 < len(toks) and toks[k] + toks[k + 1] in other:
+            if k + 2 < len(toks) and toks[k] + toks[k + 1] + toks[k + 2] in other:   # "M L X" / "mlx"
+                out.append(toks[k] + toks[k + 1] + toks[k + 2]); k += 3
+            elif k + 1 < len(toks) and toks[k] + toks[k + 1] in other:
                 out.append(toks[k] + toks[k + 1]); k += 2
             else:
                 out.append(toks[k]); k += 1
@@ -144,6 +161,11 @@ def compare_words(expected: str, heard: str) -> tuple[int, int, list[str]]:
     matched = sum(b.size for b in sm.get_matching_blocks())
     notes = []
     for op, i1, i2, j1, j2 in sm.get_opcodes():
+        # 12/09 (model_race_qwen4 line 3): whisper's language model inserts a lone "a" before a noun phrase
+        # ("both are a mixture of experts") that the forced CTC aligner finds no room for (40 ms between the
+        # words). A bare inserted "a" is not counted; a substituted or dropped word still is.
+        if op == "insert" and h[j1:j2] == ["a"]:
+            continue
         if op != "equal":
             notes.append(f"expected '{' '.join(e[i1:i2]) or '-'}' heard '{' '.join(h[j1:j2]) or '-'}'")
     return matched, len(e), notes

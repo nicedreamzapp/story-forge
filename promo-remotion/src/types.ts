@@ -28,7 +28,12 @@ export type Overlay = {
   opacity: number;
   cue_word?: string;
   src_in?: number;
+  fade?: number; // seconds of fade in/out (optional)
 };
+export type Theme = {accent?: string; accent2?: string; pillBg?: string; pillText?: string; endBg?: string; endText?: string;
+  titleText?: string; bugColor?: string};
+export type Chapter = {n: string; label: string; rec_in: number; rec_out: number};
+export type Diagram = {kind: 'crab'; rec_in: number; rec_out: number; x?: number; y?: number; angle?: number};
 export type Edl = {
   fps: number;
   w: number;
@@ -39,6 +44,9 @@ export type Edl = {
   titles?: Title[];
   overlays?: Overlay[];
   endcard?: {rec_in: number; rec_out: number; title: string; tagline?: string; url?: string} | null;
+  theme?: Theme;
+  chapters?: Chapter[];
+  diagrams?: Diagram[];
 };
 export type Keyframe = [number, number, number];
 export type Callout = {

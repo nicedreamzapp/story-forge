@@ -6,7 +6,7 @@ const FONT = '"Avenir Next", "SF Pro Display", "Helvetica Neue", sans-serif';
 
 // Kinetic title: letters spring in one after another (scale + opacity), an amber bar wipes
 // under them, everything fades out over the last 9 frames.
-export const TitleCard: React.FC<{text: string}> = ({text}) => {
+export const TitleCard: React.FC<{text: string; accent?: string; color?: string}> = ({text, accent = AMBER, color = 'white'}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const out = interpolate(frame, [durationInFrames - 9, durationInFrames], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
@@ -26,7 +26,7 @@ export const TitleCard: React.FC<{text: string}> = ({text}) => {
                   fontFamily: FONT,
                   fontWeight: 800,
                   fontSize: 200,
-                  color: 'white',
+                  color,
                   transform: `scale(${interpolate(s, [0, 1], [1.6, 1])})`,
                   opacity: Math.min(1, s * 1.5),
                   textShadow: '0 8px 30px rgba(0,0,0,0.55)',
@@ -37,7 +37,7 @@ export const TitleCard: React.FC<{text: string}> = ({text}) => {
             );
           })}
         </div>
-        <div style={{height: 10, width: `${bar * 100}%`, background: AMBER, borderRadius: 5, marginTop: 8}} />
+        <div style={{height: 10, width: `${bar * 100}%`, background: accent, borderRadius: 5, marginTop: 8}} />
       </div>
     </AbsoluteFill>
   );

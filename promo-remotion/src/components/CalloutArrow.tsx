@@ -35,7 +35,8 @@ const quadLength = (x0: number, y0: number, cx: number, cy: number, x1: number, 
 
 // Label pill springs in, then an arrow draws itself (SVG stroke-dashoffset, spring-driven)
 // from the pill to the part; the tip follows the keyframes every frame; a dot pops at the tip.
-export const CalloutArrow: React.FC<{callout: Callout}> = ({callout}) => {
+export const CalloutArrow: React.FC<{callout: Callout; accent?: string; pillBg?: string; pillText?: string}> = ({
+  callout, accent = TEAL, pillBg = 'rgba(12,18,28,0.82)', pillText = 'white'}) => {
   const frame = useCurrentFrame();
   const {fps, width: W, height: H, durationInFrames} = useVideoConfig();
   const t = callout.rec_in + frame / fps;
@@ -66,7 +67,7 @@ export const CalloutArrow: React.FC<{callout: Callout}> = ({callout}) => {
         <path d={d} fill="none" stroke="white" strokeWidth={5} strokeLinecap="round"
           strokeDasharray={len} strokeDashoffset={len * (1 - draw)} />
         <circle cx={ex} cy={ey} r={22 * dot} fill="rgba(255,255,255,0.35)" />
-        <circle cx={ex} cy={ey} r={11 * dot} fill={TEAL} stroke="white" strokeWidth={3 * dot} />
+        <circle cx={ex} cy={ey} r={11 * dot} fill={accent} stroke="white" strokeWidth={3 * dot} />
       </svg>
       <div
         style={{
@@ -77,9 +78,9 @@ export const CalloutArrow: React.FC<{callout: Callout}> = ({callout}) => {
           opacity: Math.min(1, pill * 1.4),
           padding: '14px 30px',
           borderRadius: 999,
-          background: 'rgba(12,18,28,0.82)',
-          border: `3px solid ${TEAL}`,
-          color: 'white',
+          background: pillBg,
+          border: `3px solid ${accent}`,
+          color: pillText,
           fontFamily: FONT,
           fontWeight: 600,
           fontSize: 44,

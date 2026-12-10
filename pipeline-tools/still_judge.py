@@ -9,10 +9,13 @@ CLAUDE = shutil.which("claude") or str(Path.home() / "Scripts/claude")
 Q = """You are a STRICT quality judge for the FIRST FRAME of an AI image-to-video film shot. Read the image {png} with
 the Read tool. It is supposed to show: "{prompt}"
 FAIL it if ANY of these is visible: readable text, letters, numbers or logos anywhere; a hand with the wrong number of
-fingers or melted parts; a person or face (none are wanted); fire or flames where they do not belong; the wrong subject
+fingers or melted parts; {people}; fire or flames where they do not belong; the wrong subject
 or framing; obvious AI garbage (fused objects, warped geometry). Otherwise PASS. It should look like a real film frame.
 Answer with ONLY one line of JSON and nothing else: {{"verdict": "PASS" or "FAIL", "defects": "short reason or none"}}"""
+PEOPLE_NO = "a person or face (none are wanted)"
+PEOPLE_OK = ("a face large enough to read that is deformed, melted or doubled, or a body with fused or extra limbs (people ARE wanted in this shot; small, distant or turned-away faces are fine)")
 ap = argparse.ArgumentParser(); ap.add_argument("png"); ap.add_argument("--prompt", required=True); ap.add_argument("--json")
+ap.add_argument("--people", action="store_true", help="people are wanted in this shot (11/24 which_human): only a deformed, melted or doubled face or body fails")
 a = ap.parse_args()
 png = str(Path(a.png).resolve())
 try:
@@ -20,7 +23,7 @@ try:
     # tool name and claude answered "Input must be provided either through stdin or as a prompt argument" on every
     # still (all 8 captcha stills went unjudged). The prompt now goes in on stdin.
     r = subprocess.run([CLAUDE, "-p", "--model", "opus", "--allowedTools", "Read", "--add-dir", str(Path(png).parent),
-                        "--output-format", "text"], input=Q.format(png=png, prompt=a.prompt),
+                        "--output-format", "text"], input=Q.format(png=png, prompt=a.prompt, people=PEOPLE_OK if a.people else PEOPLE_NO),
                        capture_output=True, text=True, timeout=300, cwd=str(Path(png).parent))
     m = re.search(r"\{[^{}]*\"verdict\"[^{}]*\}", r.stdout or "")
     v = json.loads(m.group(0)) if m else {"verdict": "ERROR", "defects": "judge gave no verdict: " + (r.stdout or r.stderr)[-200:]}

@@ -3,7 +3,7 @@
   stage 1: text encoder only -> encode every prompt -> free it
   stage 2: transformer + VAE -> render every job -> free.
   Text-to-image jobs render on Krea 2 Turbo (8 steps, cfg 0; switched from Z-Image-Turbo 2026-11-01,
-  it won 5 of 6 trailer shots). img2img jobs (a job with "init" + "strength") stay on Z-Image-Turbo,
+  it won 5 of 6 trailer shots). img2img jobs (a job with "init") run as FLUX.2 Klein 9B edits (11/20, Z-Image deleted),
   diffusers has no Krea 2 img2img. Re-runs itself under ~/AI/krea2/venv (diffusers 0.42.1).
   zimage_batch.py jobs.json   (resumable; skips existing outputs)
 jobs: [{"out","prompt","w","h","seed", optional "init","strength"}]"""
@@ -22,7 +22,7 @@ print(f"[zimg] {len(todo)}/{len(jobs)} jobs", flush=True)
 if not todo: sys.exit(0)
 t2i_jobs = [j for j in todo if not j.get("init")]
 i2i_jobs = [j for j in todo if j.get("init")]
-GB = float(os.environ.get("ZIMG_GB", "40" if t2i_jobs else "20"))
+GB = float(os.environ.get("ZIMG_GB", "45" if i2i_jobs else "40"))  # klein edit needs 45 (11/20)
 
 def wait_songforge():
     while True:
@@ -121,43 +121,26 @@ def run_krea2(todo):
         print(f"[zimg] krea2 {k}/{len(todo)} {out.name} {time.time()-t:.0f}s peak {peak_gb():.1f}GB", flush=True)
     del pipe, tr, vae; free()
 
-# ---------------- Z-Image-Turbo (img2img only) ----------------
-def run_zimage_i2i(todo):
-    from diffusers import ZImagePipeline, ZImageImg2ImgPipeline
-    MODEL = snap("Tongyi-MAI/Z-Image-Turbo")
-    t = time.time()
-    pipe = ZImagePipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16, transformer=None, vae=None)
-    pipe.text_encoder.to("mps")
-    embeds = {}
-    with torch.no_grad():
-        for j in todo:
-            if j["prompt"] not in embeds:
-                pe, _ = pipe.encode_prompt(prompt=j["prompt"], device="mps", do_classifier_free_guidance=False)
-                embeds[j["prompt"]] = [e.to("cpu") for e in pe] if isinstance(pe, list) else pe.to("cpu")
-    del pipe; free()
-    print(f"[zimg] encoded {len(embeds)} prompts in {time.time()-t:.0f}s", flush=True)
-    t = time.time()
-    pipe = ZImagePipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16, text_encoder=None, tokenizer=None).to("mps")
-    i2i = ZImageImg2ImgPipeline(**pipe.components)
-    print(f"[zimg] transformer loaded in {time.time()-t:.0f}s", flush=True)
+# ---------------- FLUX.2 Klein 9B edit (img2img jobs) ----------------
+# 11/20: moved off Z-Image-Turbo (deleted, Matt OK). Klein edit is an instruction edit of the init image, bf16, 4 steps;
+# "strength" has no Klein equivalent and is ignored. Same mflux CLI the trailer's klein() uses.
+MFLUX_EDIT = Path.home() / "mflux-venv/bin/mflux-generate-flux2-edit"
+def run_klein_i2i(todo):
     for k, j in enumerate(todo, 1):
         wait_songforge()
         out = Path(j["out"]); out.parent.mkdir(parents=True, exist_ok=True)
-        pe = embeds[j["prompt"]]
-        pe = [e.to("mps") for e in pe] if isinstance(pe, list) else pe.to("mps")
-        g = torch.Generator("cpu").manual_seed(j.get("seed", 1))
-        PEAK[0] = 0; t = time.time()
-        w, h = j.get("w", 1248), j.get("h", 720)
-        init = Image.open(j["init"]).convert("RGB").resize((w, h), Image.LANCZOS)
-        img = i2i(image=init, strength=j.get("strength", 0.5), prompt_embeds=pe, width=w, height=h,
-                  num_inference_steps=j.get("steps", 9), guidance_scale=0.0, generator=g).images[0]
-        save(img, out)
-        print(f"[zimg] {k}/{len(todo)} {out.name} {time.time()-t:.0f}s peak {peak_gb():.1f}GB", flush=True)
-    del pipe, i2i; free()
+        t = time.time()
+        r = subprocess.run([str(MFLUX_EDIT), "--model", "flux2-klein-9b", "--image-paths", j["init"],
+                            "--prompt", j["prompt"], "--steps", str(j.get("steps", 4)), "--guidance", "1.0",
+                            "--seed", str(j.get("seed", 1)), "--width", str(j.get("w", 1248)),
+                            "--height", str(j.get("h", 720)), "--output", str(out)], capture_output=True, text=True)
+        if r.returncode != 0 or not out.exists():
+            print(f"[zimg] klein FAILED {out.name}: {(r.stderr or r.stdout)[-300:]}", flush=True); continue
+        print(f"[zimg] klein {k}/{len(todo)} {out.name} {time.time()-t:.0f}s", flush=True)
 
 with reserve_ex("wildrescue-krea2", GB) as got:
     if got[1] == "refused":
         sys.exit(f"[zimg] forge_guard refused {GB}GB")
     if t2i_jobs: run_krea2(t2i_jobs)
-    if i2i_jobs: run_zimage_i2i(i2i_jobs)
+    if i2i_jobs: run_klein_i2i(i2i_jobs)
 print("[zimg] batch done, model unloaded", flush=True)

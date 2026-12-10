@@ -55,3 +55,8 @@ keep talking on the proven i2v-mouth-motion + voice-over method until a properly
 2. Fuller rig — legs/tail, a walk cycle or tail wag.
 3. Proper multiview — build a Doug LoRA → true ortho turnaround → re-run mv for a non-flat mesh.
 4. Real lip-sync — sculpt/retopo a Doug head with mouth + visemes.
+
+
+> **Superseded 2026-12-01:** the ComfyUI Hunyuan3D wrapper, Zero123++ and hand-rig scripts were deleted. The current path is AssetFurnace (Hunyuan3D-MLX full precision + SkinTokens), see `doug_af/` and memory note project_storyforge_3d_doug_assetfurnace.
+
+> **Verdict 2026-12-01 (Matt, after watching the side-by-side):** the 3D-actors remake of the Hank & Doug trailer "is not for a movie, it's more for like a video game... it looks really bad." The painted AI-video trailer wins. 3D actors fixed colour drift but read as toy/game 3D. Do NOT use plain 3D renders as a film's final picture. The remake was deleted the same day.

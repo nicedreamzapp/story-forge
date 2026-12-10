@@ -1068,6 +1068,43 @@
       ],
       "lesson": "Photoreal humans talking on camera read as 'super AI' to Matt: the mouths give it away even when film_qc passes every lip-sync check. For realistic formats (news parody etc.) keep faces off-mouth: voice-over on B-roll, backs/wides, or a stylized look; the gag scenes landed, the talking heads did not.",
       "learned_on": "lahontan_returns news parody 2026-11-13"
+    },
+    {
+      "when": [
+        "ltx",
+        "ltx25",
+        "b-roll",
+        "broll",
+        "t2v",
+        "make-ltx25"
+      ],
+      "lesson": "Full-RAM make-ltx25 held 90-101 GB next to Song Forge's 60 GB reserve, drove the M5 into swap and forge_guard SIGTERMed a render mid-decode; with 8 parallel Manim renders on top it got worse. Use --low-ram --gb 40: on 12/09 it was FASTER (86-150 s per 5 s 1024x576 clip vs ~150 s) and stayed inside the budget. Never run a big CPU batch next to a full-RAM LTX render.",
+      "learned_on": "model_race_qwen4 2026-12-09"
+    },
+    {
+      "when": [
+        "ltx",
+        "b-roll",
+        "broll",
+        "t2v",
+        "abstract",
+        "neon",
+        "clip_judge"
+      ],
+      "lesson": "Abstract t2v b-roll fails clip_judge more often than it passes: 8 of 12 LTX-2.5 clips judged on 12/09 FAILED (keyboard instead of a computer, smeared text on email cards, 4 trails instead of 3, paved roads and cars, cave instead of tunnel). Judge every clip BEFORE planning the cut around it, prompt for things LTX draws reliably (light trails in a tunnel, circuit macro, particle streams, sparks on a line), and keep code-rendered motion as the fallback for every b-roll slot.",
+      "learned_on": "model_race_qwen4 2026-12-09"
+    },
+    {
+      "when": [
+        "voice",
+        "whisper",
+        "qwen",
+        "model names",
+        "numbers",
+        "promo_voice"
+      ],
+      "lesson": "Whisper spells unknown model names many ways (Qwen -> Quen, Quinn, QEN, QIN, QN) and writes numbers as digits (97.3, 4FP8, 44-50, 275). Put the spellings in promo.json voice.heard_as and let compare_words normalise numbers; never accept an auto-reword that adds stray punctuation, and check the forced aligner (words_align WARN) for dropped words: ChatterBox said 'two seventy five' for 'two hundred seventy five' while whisper's '275' hid it.",
+      "learned_on": "model_race_qwen4 2026-12-09"
     }
   ]
 }

@@ -208,11 +208,19 @@ def endcard_frames(ec, W, H, fps, outdir, brand_font_index=8):
         im = bg.copy().convert("RGBA")
         d = ImageDraw.Draw(im)
         # the brand slams like a headline but from further out (1.35x), then holds for the card
-        sc = 1.0 + 0.35 * (1 - mt.ease_out_expo(age / 0.32))
+        # promo.json endcard.calm (Matt 12/09, "i dont like it when you pulse the screen zoom in and out"):
+        # no scale slam and no white flash; the brand rises 0.3 s into place instead
+        calm = bool(ec.get("calm"))
+        sc = 1.0 if calm else 1.0 + 0.35 * (1 - mt.ease_out_expo(age / 0.32))
         font = ImageFont.truetype(FONT, max(8, int(brand_base * sc)), index=brand_font_index)
         l, tp, r, b = d.textbbox((0, 0), spaced, font=font)
         x, y = (W - (r - l)) / 2 - l, H * ecl["brand_y"] - (b - tp) / 2 - tp
-        d.text((x, y), spaced, font=font, fill=(255, 255, 255, 255))
+        if calm:
+            ca = mt.camera_ease(age / 0.3)
+            y += 24 * (1 - ca)
+            d.text((x, y), spaced, font=font, fill=(255, 255, 255, int(255 * ca)))
+        else:
+            d.text((x, y), spaced, font=font, fill=(255, 255, 255, 255))
         bar = (r - l) * mt.camera_ease((age - 0.1) / 0.45)
         d.rectangle([W / 2 - bar / 2, y + b + 26, W / 2 + bar / 2, y + b + 34], fill=AMBER + (255,))
         rows = [(ln, f_tag, H * ecl["tag_y"] + j * f_tag.size * 1.25, 0.45, True) for j, ln in enumerate(tag_lines)]
@@ -226,7 +234,7 @@ def endcard_frames(ec, W, H, fps, outdir, brand_font_index=8):
             l2, t2, r2, b2 = d.textbbox((0, 0), txt, font=f_)
             d.text(((W - (r2 - l2)) / 2 - l2, yy + 18 * rise - t2), txt, font=f_,
                    fill=(255, 255, 255, int(235 * a_)) if is_tag else TEAL + (int(235 * a_),))
-        if age < 0.25:
+        if age < 0.25 and not calm:
             im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(235 * (1 - age / 0.25) ** 2))))
         im.save(outdir / f"{k:05d}.png")
     return n

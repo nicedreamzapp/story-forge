@@ -165,8 +165,10 @@ def main() -> int:
     fx = np.zeros((N, 2))
     events = []
     for tt in edl.get("titles", []):
-        place(fx, whoosh(0.5, True), float(tt["rec_in"]) - 0.5, 0.5)
-        place(fx, hit(), float(tt["rec_in"]), 0.55)
+        if tt.get("whoosh") is not False:  # a title slam ON a spoken word may skip the noise whoosh (audio_check HISS)
+            place(fx, whoosh(0.5, True), float(tt["rec_in"]) - 0.5, 0.5)
+        if tt.get("hit") is not False:
+            place(fx, hit(), float(tt["rec_in"]), 0.55)
         events.append(("title hit", tt["rec_in"]))
     cpath = film / "callouts.json"
     for co in (json.loads(cpath.read_text()).get("callouts", []) if cpath.exists() else []):
@@ -177,7 +179,7 @@ def main() -> int:
             continue                       # (kinetic type at a line's first word) must not get a whoosh over it
         place(fx, whoosh(0.6), float(ov["rec_in"]) - 0.3, 0.35)
         events.append(("overlay whoosh", ov["rec_in"]))
-    place(fx, hit(), slam, 0.8)
+    place(fx, hit(), slam, float(mu.get("hit_gain", 0.8)))   # 12/09: music.hit_gain, the slam hit set the true peak
     # music.sting_root (Hz, added 2026-10-22 sitka_v3): the resolved chord in the BED's key. The default C
     # root clashed with a bed in A major (Body Movin' "Star Jumps Coach"); A1 = 55.0, F#1 = 46.25, G1 = 49.0 ...
     place(fx, sting(float(mu.get("sting_root", 65.41))), slam, float(mu.get("sting_gain", 0.9)))

@@ -159,7 +159,8 @@ def main():
             total = q(slam + float(ec["dur"]))
             endcard = {"rec_in": slam, "rec_out": total, "title": ec.get("title", ""),
                        "tagline": ec.get("tagline", ""), "url": ec.get("url", ""),
-                       "after_word": (words[-1]["word"] if words else None), "last_word_end": round(last_end, 4)}
+                       "after_word": (words[-1]["word"] if words else None), "last_word_end": round(last_end, 4),
+                       **({"calm": True} if ec.get("calm") else {})}
     bounds.append(endcard["rec_in"] if endcard else total)
 
     # ---- BEAT SNAP (2026-11-02): a line boundary is the one cut nothing pins to a word: with a

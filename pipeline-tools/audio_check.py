@@ -23,6 +23,11 @@ Checks (FAIL blocks showing the film; WARN must be read by a human/Claude and me
   5. EVERY LINE     each narration line re-listened in its own window (full-film whisper
                     hallucinates repeats/drops — rule from 2026-07 and 2026-09-29)
   6. LOUDNESS       integrated LUFS + true peak reported; LRA > 15 -> WARN (pumping)
+  7. HISS           (2026-11-21) spans >= 1 s where the 7-16 kHz band is broadband-flat noise
+                    (median spectral flatness >= 0.45) AND its quiet floor (20th pct level) sits at or
+                    above the film's median 7-16 kHz level -> FAIL. That is a hissy MMAudio bed under
+                    the picture (Matt: "static... I keep asking this every video"). Sibilants are flat
+                    too but short, so they never lift the floor of a 0.5 s window.
 
 Exit 0 = no FAIL; 1 = FAIL(s); 2 = could not run. I cannot hear: a PASS here means the
 measurable failure modes are absent, not that it sounds good. Say that when reporting.
@@ -80,6 +85,41 @@ def drone_runs(f, min_s=3.0, share_min=0.20):
         else:
             cur = None
     return [(a, b, hz) for a, b, hz in runs if b - a + 0.5 >= min_s]
+
+
+def hiss_runs(f, win=0.5, flat_min=0.45, floor_over_db=0.0, min_s=1.0):
+    """[(start, end, flatness, floor dB over film median)] of sustained broadband hiss above 7 kHz."""
+    import numpy as np
+    from scipy.signal import stft
+    sr = 44100
+    raw = subprocess.run([FF, "-v", "error", "-i", str(f), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).astype(np.float64)
+    fr, t, Z = stft(x, sr, nperseg=2048, noverlap=1024)
+    B = np.abs(Z[(fr > 7000) & (fr < 16000)]) ** 2 + 1e-14
+    flat = np.exp(np.log(B).mean(0)) / B.mean(0)
+    lv = 10 * np.log10(B.sum(0))
+    med = float(np.median(lv))
+    hits = []
+    for i in range(int(t[-1] / win)):
+        m = (t >= i * win) & (t < (i + 1) * win)
+        if m.sum() < 4:
+            continue
+        fl, floor = float(np.median(flat[m])), float(np.percentile(lv[m], 20)) - med
+        hits.append((i * win, fl >= flat_min and floor >= floor_over_db, fl, floor))
+    runs, cur = [], None
+    for t0, hit, fl, floor in hits:
+        if hit:
+            if cur is None:
+                cur = [t0, t0 + win, [fl], [floor]]
+            else:
+                cur[1] = t0 + win; cur[2].append(fl); cur[3].append(floor)
+        elif cur is not None:
+            runs.append(cur); cur = None
+    if cur is not None:
+        runs.append(cur)
+    return [(a, b, round(sum(fl) / len(fl), 2), round(sum(fo) / len(fo), 1))
+            for a, b, fl, fo in runs if b - a >= min_s]
 
 
 def loops_and_jumps(f):
@@ -150,6 +190,11 @@ def main():
                             f"hard jumps at {jumps[:10]}s — listen at these times or have Matt pick")
         d = drone_runs(a.film)
         rec("FAIL" if d else "PASS", f"film drone: {len(d)} sustained low tones {d[:6]}")
+
+        h = hiss_runs(a.film)
+        rec("FAIL" if h else "PASS", f"film hiss: {len(h)} spans of static >= 1 s above 7 kHz "
+                                     f"(start, end, flatness, floor dB over median) {h[:8]}"
+                                     + (" — a hissy sound bed: remake it with make-sfx (hiss-gated) or drop it" if h else ""))
 
         fv, fm = stems(a.film, tmp)
         total = dur(a.film)
