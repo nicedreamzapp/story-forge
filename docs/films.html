@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story Forge films</title><style>
+*{box-sizing:border-box}body{background:#0f0f0f;color:#f1f1f1;font:15px Roboto,-apple-system,sans-serif;margin:0}
+header{position:sticky;top:0;background:#0f0f0f;padding:12px 20px;font-size:20px;font-weight:700;z-index:5;display:flex;gap:8px;align-items:center;cursor:pointer}
+header b{background:#f00;color:#fff;border-radius:6px;padding:1px 7px;font-size:14px}
+main{padding:0 20px 40px;max-width:1700px;margin:auto}
+h2{font-size:20px;margin:26px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px 14px}
+.card{cursor:pointer}.th{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222}
+.th img,.th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.th video{opacity:0;transition:opacity .2s}
+.th.pv video{opacity:1}.len{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);font-size:12px;font-weight:600;padding:1px 5px;border-radius:4px;z-index:2}
+.ti{font-weight:600;margin:9px 0 2px;font-size:16px}.mt{color:#aaa;font-size:13px}
+#watch{display:none;gap:24px;padding:16px 20px;max-width:1700px;margin:auto}
+#watch.on{display:flex}#left{flex:1;min-width:0}#pl{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px}
+#wt{font-size:20px;font-weight:700;margin:12px 0 4px}.btns{display:flex;gap:8px;margin-top:10px}
+.btns button{background:#272727;color:#fff;border:0;border-radius:18px;padding:8px 16px;font-size:14px;cursor:pointer}
+#side{width:400px;flex-shrink:0}.row{display:flex;gap:8px;margin-bottom:10px;cursor:pointer}.row .th{width:168px;flex-shrink:0;border-radius:8px}
+.row .ti{font-size:14px;margin:0 0 4px}.row.now .ti{color:#3ea6ff}
+@media(max-width:900px){#watch.on{display:block;padding:0}#pl{border-radius:0}#wt,.btns{padding:0 12px}#side{width:auto;padding:12px}main{padding:0 12px 30px}}
+</style></head><body>
+<header><span onclick="home()" style="display:flex;gap:8px;align-items:center"><b>▶</b> Story Forge films</span><a href="./" style="margin-left:auto;color:#aaa;font-size:14px;font-weight:400;text-decoration:none">Docs</a><a href="https://github.com/nicedreamzapp/story-forge" style="color:#aaa;font-size:14px;font-weight:400;text-decoration:none;margin-left:14px">GitHub</a></header>
+<section id="watch"><div id="left"><video id="pl" controls playsinline></video><div id="wt"></div><div class="mt" id="wm" style="padding:0 0"></div>
+<div class="btns"><button onclick="fs()">⛶ Full screen</button><button onclick="home()">All films</button></div></div><div id="side"><h2 style="margin-top:0">Up next</h2><div id="list"></div></div></section>
+<main id="home"></main>
+<script>
+const V=[{"t": "Hyperion lidar film", "d": "12/15", "src": "https://hq.nicedreamzwholesale.com/v/sf-hyperion-film-web-18188660.mp4", "img": "assets/films/sf-hyperion-film-web-18188660.jpg", "len": "2:23", "g": "Nature and earth"}, {"t": "Cemani village", "d": "12/14", "src": "https://hq.nicedreamzwholesale.com/v/sf-cemani-18188660.mp4", "img": "assets/films/sf-cemani-18188660.jpg", "len": "2:09", "g": "Cemani robot"}, {"t": "Model race (Qwen4)", "d": "12/10", "src": "https://hq.nicedreamzwholesale.com/v/sf-model-race-qwen4-web-18188660.mp4", "img": "assets/films/sf-model-race-qwen4-web-18188660.jpg", "len": "1:14", "g": "Model tests and Moonstone"}, {"t": "Lachish siege", "d": "12/10", "src": "https://hq.nicedreamzwholesale.com/v/sf-lachish-full-credits-8mbps-18188660.mp4", "img": "assets/films/sf-lachish-full-credits-8mbps-18188660.jpg", "len": "3:19", "g": "History"}, {"t": "Cemani redo (vertical)", "d": "11/27", "src": "https://hq.nicedreamzwholesale.com/v/sf-cemani-redo-9x16-18188660.mp4", "img": "assets/films/sf-cemani-redo-9x16-18188660.jpg", "len": "1:39", "g": "Cemani robot"}, {"t": "Cemani TNKR promo (vertical)", "d": "11/27", "src": "https://hq.nicedreamzwholesale.com/v/sf-cemani-tnkr-promo-9x16-18188660.mp4", "img": "assets/films/sf-cemani-tnkr-promo-9x16-18188660.jpg", "len": "1:39", "g": "Cemani robot"}, {"t": "Which Human", "d": "11/24", "src": "https://hq.nicedreamzwholesale.com/v/sf-which-human-18188660.mp4", "img": "assets/films/sf-which-human-18188660.jpg", "len": "0:47", "g": "Stories"}, {"t": "Joshua at Gibeon part 1", "d": "11/20", "src": "https://hq.nicedreamzwholesale.com/v/sf-joshua-gibeon-part1-18188660.mp4", "img": "assets/films/sf-joshua-gibeon-part1-18188660.jpg", "len": "1:48", "g": "History"}, {"t": "Hank & Doug Wild Rescue trailer", "d": "11/18", "src": "https://hq.nicedreamzwholesale.com/v/sf-hank-doug-wild-rescue-trailer-v53-18188660.mp4", "img": "assets/films/sf-hank-doug-wild-rescue-trailer-v53-18188660.jpg", "len": "1:04", "g": "Stories"}, {"t": "Model review H3", "d": "11/3", "src": "https://hq.nicedreamzwholesale.com/v/sf-model-review-h3-18188660.mp4", "img": "assets/films/sf-model-review-h3-18188660.jpg", "len": "1:45", "g": "Model tests and Moonstone"}, {"t": "Last Signal", "d": "11/2", "src": "https://hq.nicedreamzwholesale.com/v/sf-last-signal-v2c-1080p-18188660.mp4", "img": "assets/films/sf-last-signal-v2c-1080p-18188660.jpg", "len": "0:46", "g": "Stories"}, {"t": "Moonstone v2", "d": "10/27", "src": "https://hq.nicedreamzwholesale.com/v/sf-moonstone-v2-opus-18188660.mp4", "img": "assets/films/sf-moonstone-v2-opus-18188660.jpg", "len": "0:29", "g": "Model tests and Moonstone"}, {"t": "The Oldest Tree", "d": "10/4", "src": "https://hq.nicedreamzwholesale.com/v/sf-the-oldest-tree-youtube-18188660.mp4", "img": "assets/films/sf-the-oldest-tree-youtube-18188660.jpg", "len": "2:53", "g": "Nature and earth"}, {"t": "Circus Train episode 1", "d": "9/1", "src": "https://hq.nicedreamzwholesale.com/v/sf-episode-v1-18188660.mp4", "img": "assets/films/sf-episode-v1-18188660.jpg", "len": "1:47", "g": "Stories"}, {"t": "Antarctica", "d": "6/11", "src": "https://hq.nicedreamzwholesale.com/v/sf-antarctica-the-continent-we-just-met-18188660.mp4", "img": "assets/films/sf-antarctica-the-continent-we-just-met-18188660.jpg", "len": "4:01", "g": "Nature and earth"}, {"t": "The Little Robot Who Built Himself", "d": "6/11", "src": "https://hq.nicedreamzwholesale.com/v/sf-the-little-robot-who-built-himself-18188660.mp4", "img": "assets/films/sf-the-little-robot-who-built-himself-18188660.jpg", "len": "3:56", "g": "Stories"}, {"t": "Flowers montage", "d": "5/27", "src": "https://hq.nicedreamzwholesale.com/v/sf-flowers-montage-fast-scored-18188660.mp4", "img": "assets/films/sf-flowers-montage-fast-scored-18188660.jpg", "len": "0:21", "g": "Nature and earth"}],G=["Cemani robot", "Stories", "History", "Nature and earth", "Model tests and Moonstone"],pl=document.getElementById("pl");
+function th(v){return `<div class="th"><img src="${v.img}" loading="lazy"><video muted playsinline loop preload="none" data-src="${v.src}"></video>${v.len?`<span class="len">${v.len}</span>`:""}</div>`}
+function startPv(t){const v=t.querySelector("video");if(!v.src){v.src=v.dataset.src}v.onloadedmetadata=()=>{v.currentTime=v.duration*.3};v.play().catch(()=>{});t.classList.add("pv")}
+function stopPv(t){const v=t.querySelector("video");v.pause();t.classList.remove("pv")}
+function wire(el){el.querySelectorAll(".th").forEach(t=>{t.onmouseenter=()=>startPv(t);t.onmouseleave=()=>stopPv(t)})}
+document.getElementById("home").innerHTML=G.map(g=>{const vs=V.map((v,i)=>[v,i]).filter(([v])=>v.g==g);
+ return `<h2>${g}</h2><div class="grid">${vs.map(([v,i])=>`<div class="card" onclick="play(${i})">${th(v)}<div class="ti">${v.t}</div><div class="mt">${v.g} · ${v.d}</div></div>`).join("")}</div>`}).join("");
+wire(document.getElementById("home"));
+if(!matchMedia("(hover:hover)").matches){const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?startPv(e.target):stopPv(e.target)),{rootMargin:"-40% 0px -40% 0px"});
+ document.querySelectorAll("#home .th").forEach(t=>io.observe(t))}
+function play(i){const v=V[i];document.querySelectorAll(".th.pv").forEach(stopPv);
+ document.getElementById("home").style.display="none";document.getElementById("watch").classList.add("on");
+ pl.src=v.src;pl.play();document.getElementById("wt").textContent=v.t;document.getElementById("wm").textContent=v.g+" · "+v.d;
+ const order=V.map((x,j)=>j).sort((a,b)=>(V[b].g==v.g)-(V[a].g==v.g));
+ document.getElementById("list").innerHTML=order.map(j=>`<div class="row${j==i?" now":""}" onclick="play(${j})">${th(V[j])}<div><div class="ti">${V[j].t}</div><div class="mt">${V[j].g}<br>${V[j].d}</div></div></div>`).join("");
+ wire(document.getElementById("list"));scrollTo(0,0);history.replaceState(0,"","#"+i)}
+function home(){pl.pause();document.getElementById("watch").classList.remove("on");document.getElementById("home").style.display="block"}
+function fs(){(pl.requestFullscreen||pl.webkitEnterFullscreen||pl.webkitRequestFullscreen).call(pl)}
+pl.onended=()=>{const n=document.querySelector("#list .row.now + .row");if(n)n.click()};
+if(location.hash)play(+location.hash.slice(1));
+</script></body></html>

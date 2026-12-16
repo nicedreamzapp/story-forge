@@ -62,6 +62,7 @@ validation:
 
 nav:
   - Home: index.md
+  - Films: films.html
   - Install: install.md
   - Quickstart: quickstart.md
   - Configuration: configuration.md
