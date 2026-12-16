@@ -17,6 +17,18 @@ h2{font-size:20px;margin:26px 0 12px}
 #side{width:400px;flex-shrink:0}.row{display:flex;gap:8px;margin-bottom:10px;cursor:pointer}.row .th{width:168px;flex-shrink:0;border-radius:8px}
 .row .ti{font-size:14px;margin:0 0 4px}.row.now .ti{color:#3ea6ff}
 @media(max-width:900px){#watch.on{display:block;padding:0}#pl{border-radius:0}#wt,.btns{padding:0 12px}#side{width:auto;padding:12px}main{padding:0 12px 30px}}
+.hero{display:flex;gap:24px;margin:16px 0 8px;cursor:pointer;background:linear-gradient(90deg,#1d1d1d,#0f0f0f);border-radius:16px;padding:16px;align-items:center}
+.hero .th{flex:0 0 58%;border-radius:14px}.hero .ti{font-size:26px}.hero .tag{color:#f33;font-weight:700;font-size:13px;letter-spacing:1px}
+.sh{margin:34px 0 14px;padding-left:12px;border-left:5px solid var(--a)}.sh h2{margin:0;font-size:22px}.sh p{margin:3px 0 0;color:#aaa;font-size:14px}
+.car{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}.car .card{flex:0 0 340px;scroll-snap-align:start}
+.car .th{border:2px solid var(--a)}
+.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:20px}.big .ti{font-size:19px}
+.cine{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:22px}.cine .th{aspect-ratio:2.39/1;filter:sepia(.35) contrast(1.05);box-shadow:0 0 0 1px var(--a)}.cine .card:hover .th{filter:none}.cine .ti{font-family:Georgia,serif;font-size:20px;color:#f3e2b8}
+.mos{display:grid;grid-template-columns:2fr 1fr;grid-auto-rows:150px;gap:10px}.mos .card{position:relative}.mos .th{height:100%;aspect-ratio:auto}
+.mos .card:first-child{grid-row:span var(--n)}.mos .ov{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));border-radius:0 0 12px 12px;z-index:3;pointer-events:none}.mos .ov .ti{margin:0}
+.pl{background:#181818;border-radius:14px;padding:8px;max-width:900px}.pl .card{display:flex;gap:14px;align-items:center;padding:8px;border-radius:10px}.pl .card:hover{background:#272727}
+.pl .n{width:22px;color:#aaa;text-align:center}.pl .th{width:200px;flex-shrink:0;border-radius:8px}
+@media(max-width:900px){.hero{display:block}.hero .th{margin-bottom:10px}.big,.cine{grid-template-columns:1fr}.mos{grid-template-columns:1fr;grid-auto-rows:200px}.mos .card:first-child{grid-row:auto}.pl .th{width:130px}.car .card{flex-basis:260px}}
 </style></head><body>
 <header><span onclick="home()" style="display:flex;gap:8px;align-items:center"><b>▶</b> Story Forge films</span><a href="./" style="margin-left:auto;color:#aaa;font-size:14px;font-weight:400;text-decoration:none">Docs</a><a href="https://github.com/nicedreamzapp/story-forge" style="color:#aaa;font-size:14px;font-weight:400;text-decoration:none;margin-left:14px">GitHub</a></header>
 <section id="watch"><div id="left"><video id="pl" controls playsinline></video><div id="wt"></div><div class="mt" id="wm" style="padding:0 0"></div>
@@ -28,8 +40,20 @@ function th(v){return `<div class="th"><img src="${v.img}" loading="lazy"><video
 function startPv(t){const v=t.querySelector("video");if(!v.src){v.src=v.dataset.src}v.onloadedmetadata=()=>{v.currentTime=v.duration*.3};v.play().catch(()=>{});t.classList.add("pv")}
 function stopPv(t){const v=t.querySelector("video");v.pause();t.classList.remove("pv")}
 function wire(el){el.querySelectorAll(".th").forEach(t=>{t.onmouseenter=()=>startPv(t);t.onmouseleave=()=>stopPv(t)})}
-document.getElementById("home").innerHTML=G.map(g=>{const vs=V.map((v,i)=>[v,i]).filter(([v])=>v.g==g);
- return `<h2>${g}</h2><div class="grid">${vs.map(([v,i])=>`<div class="card" onclick="play(${i})">${th(v)}<div class="ti">${v.t}</div><div class="mt">${v.g} · ${v.d}</div></div>`).join("")}</div>`}).join("");
+const S={"Cemani robot":["🤖","#ff8a00","car","Our four hub motor robot, from the village film to the promos"],
+"Stories":["📖","#a970ff","big","Made-up tales with characters, voices and original songs"],
+"History":["🏛️","#d4a24c","cine","Ancient battles told like epic films"],
+"Nature and earth":["🌲","#2fbf71","mos","Trees, ice and growing things, from lidar scans to time lapses"],
+"Model tests and Moonstone":["🧪","#3ea6ff","pl","Head to head AI model races and our own app demos"]};
+const meta=(v,g)=>`<div class="mt">${v.d}${v.len?" · "+v.len:""}</div>`;
+let h="",hi=0;{const v=V[0];h+=`<div class="hero" onclick="play(0)">${th(v)}<div><div class="tag">NEWEST</div><div class="ti">${v.t}</div><div class="mt">${v.g} · ${v.d}${v.len?" · "+v.len:""}</div></div></div>`}
+G.forEach(g=>{const s=S[g]||["🎬","#f33","big",""];const vs=V.map((v,i)=>[v,i]).filter(([v])=>v.g==g);
+ h+=`<div style="--a:${s[1]}"><div class="sh"><h2>${s[0]} ${g}</h2><p>${s[3]} · ${vs.length} film${vs.length>1?"s":""}</p></div><div class="${s[2]}" style="--n:${Math.max(1,vs.length-1)}">`;
+ vs.forEach(([v,i],k)=>{h+= s[2]=="pl"?`<div class="card" onclick="play(${i})"><span class="n">${k+1}</span>${th(v)}<div><div class="ti">${v.t}</div>${meta(v)}</div></div>`
+  : s[2]=="mos"?`<div class="card" onclick="play(${i})">${th(v)}<div class="ov"><div class="ti">${v.t}</div>${meta(v)}</div></div>`
+  : `<div class="card" onclick="play(${i})">${th(v)}<div class="ti">${v.t}</div>${meta(v)}</div>`});
+ h+=`</div></div>`});
+document.getElementById("home").innerHTML=h;
 wire(document.getElementById("home"));
 if(!matchMedia("(hover:hover)").matches){const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?startPv(e.target):stopPv(e.target)),{rootMargin:"-40% 0px -40% 0px"});
  document.querySelectorAll("#home .th").forEach(t=>io.observe(t))}
