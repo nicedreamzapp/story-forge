@@ -83,7 +83,7 @@ document.querySelectorAll(".carw").forEach(w=>{const c=w.querySelector(".car"),l
 wire(document.getElementById("home"));
 if(!matchMedia("(hover:hover)").matches){const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?startPv(e.target):stopPv(e.target)),{rootMargin:"-40% 0px -40% 0px"});
  document.querySelectorAll("#home .th").forEach(t=>io.observe(t))}
-function play(i){const v=V[i];document.querySelectorAll(".th.pv").forEach(stopPv);
+function play(i){const v=V[i];if(!v)return;document.querySelectorAll(".th.pv").forEach(stopPv);
  document.getElementById("home").style.display="none";document.getElementById("watch").classList.add("on");
  pl.src=v.src;pl.play();document.getElementById("wt").textContent=v.t;document.getElementById("wm").textContent=v.g+" · "+v.d;document.getElementById("wx").textContent=v.x||"";rel(v);
  const order=V.map((x,j)=>j).sort((a,b)=>(V[b].g==v.g)-(V[a].g==v.g));
@@ -97,7 +97,7 @@ document.getElementById("back").onclick=()=>{if(document.getElementById("watch")
 function rel(v){const r=[];if(v.gh)r.push(["Project files on GitHub",v.gh]);(L.group[v.g]||[]).forEach(x=>r.push(x));
  document.getElementById("wrel").innerHTML=r.map(a=>a[1]=="#"?`<a href="#" onclick="home();return false">${a[0]}</a>`:`<a href="${a[1]}">${a[0]}</a>`).join("")}
 function home(){history.replaceState(0,"",location.pathname);pl.pause();document.getElementById("watch").classList.remove("on");document.getElementById("home").style.display="block"}
-function fs(){(pl.requestFullscreen||pl.webkitEnterFullscreen||pl.webkitRequestFullscreen).call(pl)}
+function fs(){const f=pl.requestFullscreen||pl.webkitEnterFullscreen||pl.webkitRequestFullscreen;if(f)try{const r=f.call(pl);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 pl.onended=()=>{const n=document.querySelector("#list .row.now + .row");if(n)n.click()};
-if(location.hash)play(+location.hash.slice(1));
+{const i=+location.hash.slice(1);if(location.hash&&Number.isInteger(i)&&V[i])play(i);}
 </script></body></html>
