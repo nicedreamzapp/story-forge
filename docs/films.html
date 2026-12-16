@@ -45,10 +45,10 @@ h2{font-size:20px;margin:26px 0 12px}
 .rel{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.rel a,.foot a{background:#241b15;border:1px solid #4a3324;color:#ffcc66;text-decoration:none;border-radius:18px;padding:8px 14px;font-size:14px;font-weight:600}
 .foot{border-top:1px solid #2a211b;margin-top:40px;padding:20px 0 30px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.foot span{color:#a8907a;margin-right:6px}
 @media(max-width:600px){.mn span{display:none}header .sub{display:none}header .wm{font-size:16px;letter-spacing:2px}}
-.sfb{position:absolute;left:6px;top:6px;z-index:5;display:flex;align-items:center;gap:3px;background:rgba(26,20,16,.82);color:#ffcc66;font-size:11px;font-weight:800;letter-spacing:.5px;padding:2px 6px 2px 4px;border-radius:6px;border:1px solid #5a3a1e}</style></head><body>
+.sfb{position:absolute;left:6px;top:6px;z-index:5;display:flex;align-items:center;gap:3px;background:rgba(26,20,16,.82);color:#ffcc66;font-size:11px;font-weight:800;letter-spacing:.5px;padding:2px 6px 2px 4px;border-radius:6px;border:1px solid #5a3a1e}.lh{font-size:16px;margin:18px 0 10px;color:#ffcc66}.lh:first-child{margin-top:0}</style></head><body>
 <header><button class="nb" id="back" aria-label="Back">‹</button><span class="brand" onclick="home()"><svg class="lg" viewBox="0 0 64 64" width="34" height="34" aria-label="Story Forge"><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcc66"/><stop offset=".55" stop-color="#ff7a1a"/><stop offset="1" stop-color="#c2410c"/></linearGradient></defs><rect x="4" y="14" width="44" height="36" rx="7" fill="url(#fg)"/><g fill="#1a1410"><rect x="9" y="18" width="5" height="4" rx="1"/><rect x="9" y="30" width="5" height="4" rx="1"/><rect x="9" y="42" width="5" height="4" rx="1"/><rect x="38" y="18" width="5" height="4" rx="1"/><rect x="38" y="30" width="5" height="4" rx="1"/><rect x="38" y="42" width="5" height="4" rx="1"/><path d="M21 24 L33 32 L21 40 Z"/></g><g fill="#ffcc66"><circle cx="54" cy="12" r="3"/><circle cx="60" cy="22" r="2"/><circle cx="50" cy="5" r="1.6"/><path d="M47 16 L57 6" stroke="#ff9a3c" stroke-width="2.4" stroke-linecap="round"/></g></svg><span class="wm"><span class="w1">STORY</span><span class="w2">FORGE</span></span><span class="sub">videos</span></span><button class="nb mn" id="mbtn" aria-label="Menu">☰ <span>Menu</span></button></header><div id="sheet" class="sheet"><div class="sh-in" id="shin"></div></div>
-<section id="watch"><div id="left"><video id="pl" controls playsinline></video><div id="wt"></div><div class="mt" id="wm" style="padding:0 0"></div><div id="wx"></div><div class="rel" id="wrel"></div>
-<div class="btns"><button onclick="fs()">⛶ Full screen</button><button onclick="home()">All videos</button></div></div><div id="side"><h2 style="margin-top:0">More videos</h2><div id="list"></div></div></section>
+<section id="watch"><div id="left"><video id="pl" controls playsinline></video><div id="wt"></div><div class="mt" id="wm"></div><div id="wx"></div><div class="rel" id="wrel"></div>
+<div class="btns"><button onclick="fs()">⛶ Full screen</button><button onclick="home()">All videos</button></div></div><div id="side"><div id="list"></div></div></section>
 <main id="home"></main><div style="max-width:1700px;margin:auto;padding:0 20px"><div class="foot" id="foot"></div></div>
 <script>
 const SFB=`<span class="sfb" title="Made in Story Forge"><svg viewBox="0 0 64 64" width="16" height="16"><rect x="4" y="14" width="44" height="36" rx="7" fill="#ff7a1a"/><path d="M21 24 L33 32 L21 40 Z" fill="#1a1410"/><circle cx="54" cy="12" r="4" fill="#ffcc66"/></svg>SF</span>`;
@@ -84,18 +84,21 @@ if(!matchMedia("(hover:hover)").matches){const io=new IntersectionObserver(es=>e
 function play(i){const v=V[i];if(!v)return;document.querySelectorAll(".th.pv").forEach(stopPv);
  document.getElementById("home").style.display="none";document.getElementById("watch").classList.add("on");
  pl.src=v.src;pl.play();document.getElementById("wt").textContent=v.t;document.getElementById("wm").textContent=v.g+" · "+v.d;document.getElementById("wx").textContent=v.x||"";rel(v);
- const order=V.map((x,j)=>j).sort((a,b)=>(V[b].g==v.g)-(V[a].g==v.g));
- document.getElementById("list").innerHTML=order.map(j=>`<div class="row${j==i?" now":""}" onclick="play(${j})">${th(V[j])}<div><div class="ti">${V[j].t}</div><div class="mt">${V[j].g} · ${V[j].d}</div>${V[j].x?`<div class="x">${V[j].x}</div>`:""}</div></div>`).join("");
+ const row=j=>`<div class="row" onclick="play(${j})">${th(V[j])}<div><div class="ti">${V[j].t}</div><div class="mt">${V[j].d}${V[j].len?" · "+V[j].len:""}</div>${V[j].x?`<div class="x">${V[j].x}</div>`:""}</div></div>`;
+ const same=V.map((x,j)=>j).filter(j=>j!=i&&V[j].g==v.g);
+ let lh=same.length?`<h3 class="lh">More in ${v.g}</h3>`+same.map(row).join(""):"";
+ G.filter(g=>g!=v.g).forEach(g=>{const js=V.map((x,j)=>j).filter(j=>j!=i&&V[j].g==g);if(js.length)lh+=`<h3 class="lh">${(S[g]||[""])[0]} ${g}</h3>`+js.map(row).join("")});
+ document.getElementById("list").innerHTML=lh;
  wire(document.getElementById("list"));scrollTo(0,0);history.replaceState(0,"","#"+i)}
 const lk=(a)=>`<a href="${a[1]}"${a[1].startsWith("http")&&!a[1].includes(location.host)?' target="_top"':''}>${a[0]}${a[2]?` <small>${a[2]}</small>`:""}</a>`;
 document.getElementById("shin").innerHTML=L.menu.map(s=>`<h4>${s[0]}</h4>`+s[1].map(lk).join("")).join("");
 document.getElementById("foot").innerHTML="<span>Keep exploring:</span>"+L.foot.map(a=>`<a href="${a[1]}">${a[0]}</a>`).join("");
 const sh=document.getElementById("sheet");document.getElementById("mbtn").onclick=e=>{e.stopPropagation();sh.classList.toggle("on")};sh.onclick=e=>{if(e.target==sh)sh.classList.remove("on")};
 document.getElementById("back").onclick=()=>{if(document.getElementById("watch").classList.contains("on")){home();return}if(document.referrer&&history.length>1)history.back();else location.href=L.back};
-function rel(v){const r=(v.lk||[]).slice();r.push(["All videos","#"]);
+function rel(v){const r=(v.lk||[]).slice();
  document.getElementById("wrel").innerHTML=r.map(a=>a[1]=="#"?`<a href="#" onclick="home();return false">${a[0]}</a>`:`<a href="${a[1]}">${a[0]}</a>`).join("")}
 function home(){history.replaceState(0,"",location.pathname);pl.pause();document.getElementById("watch").classList.remove("on");document.getElementById("home").style.display="block"}
 function fs(){const f=pl.requestFullscreen||pl.webkitEnterFullscreen||pl.webkitRequestFullscreen;if(f)try{const r=f.call(pl);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
-pl.onended=()=>{const n=document.querySelector("#list .row.now + .row");if(n)n.click()};
+pl.onended=()=>{const n=document.querySelector("#list .row");if(n)n.click()};
 {const i=+location.hash.slice(1);if(location.hash&&Number.isInteger(i)&&V[i])play(i);}
 </script></body></html>
